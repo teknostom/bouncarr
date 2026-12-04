@@ -60,7 +60,7 @@ impl JellyfinClient {
         let response = self
             .client
             .post(&url)
-            .header("X-Emby-Authorization", self.build_auth_header())
+            .header(reqwest::header::AUTHORIZATION, self.build_auth_header(None))
             .json(&request)
             .send()
             .await?;
@@ -95,8 +95,10 @@ impl JellyfinClient {
         let response = self
             .client
             .get(&url)
-            .header("X-Emby-Authorization", self.build_auth_header())
-            .header("X-MediaBrowser-Token", &self.config.api_key)
+            .header(
+                reqwest::header::AUTHORIZATION,
+                self.build_auth_header(Some(&self.config.api_key)),
+            )
             .send()
             .await?;
 
@@ -110,10 +112,19 @@ impl JellyfinClient {
         Ok(user.into())
     }
 
-    fn build_auth_header(&self) -> String {
-        format!(
+    /// Build the `Authorization` header value.
+    ///
+    /// Uses the standard `Authorization` header rather than the legacy
+    /// `X-Emby-Authorization` / `X-MediaBrowser-Token` headers, which newer
+    /// Jellyfin versions ignore unless legacy authorization is enabled.
+    fn build_auth_header(&self, token: Option<&str>) -> String {
+        let mut header = format!(
             r#"MediaBrowser Client="Bouncarr", Device="Bouncarr", DeviceId="bouncarr-1", Version="{}""#,
             env!("CARGO_PKG_VERSION")
-        )
+        );
+        if let Some(token) = token {
+            header.push_str(&format!(r#", Token="{}""#, token));
+        }
+        header
     }
 }
